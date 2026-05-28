@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Think Check</title>
+<meta name="description" content="Calibrate your cognitive biases in 5 rounds of mental estimation.">
+<meta property="og:title" content="Think Check">
+<meta property="og:description" content="Calibrate your cognitive biases in 5 rounds of mental estimation.">
+<meta property="og:image" content="/og.svg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+--bg:#0c0c0e;--fg:#d4d4d8;--fg2:#71717a;--accent:#6d9cff;
+--surface:#18181b;--border:#27272a;--correct:#22c55e;--wrong:#ef4444;
+--mono:'SF Mono','Cascadia Code','Fira Code',monospace;
+--sans:system-ui,-apple-system,sans-serif;
+--radius:8px;
+}
+@media(prefers-color-scheme:light){
+:root{--bg:#fafafa;--fg:#18181b;--fg2:#71717a;--surface:#f4f4f5;--border:#d4d4d8}
+}
+html{font-family:var(--sans);background:var(--bg);color:var(--fg);font-size:16px;line-height:1.5}
+body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:1rem}
+.container{max-width:480px;width:100%;flex:1;display:flex;flex-direction:column}
+h1{font-family:var(--mono);font-size:1.5rem;font-weight:700;letter-spacing:-.02em}
+h2{font-family:var(--mono);font-size:1.1rem;font-weight:600;color:var(--accent)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--fg2);font-size:.85rem}
+button{
+font-family:var(--sans);font-size:.95rem;font-weight:600;
+background:var(--accent);color:#000;border:none;border-radius:var(--radius);
+padding:.65rem 1.5rem;cursor:pointer;transition:opacity .15s;
+}
+button:hover{opacity:.85}
+button:disabled{opacity:.4;cursor:default}
+button.secondary{background:var(--surface);color:var(--fg);border:1px solid var(--border)}
+input[type=number],input[type=text]{
+font-family:var(--mono);font-size:1.2rem;font-variant-numeric:tabular-nums;
+background:var(--surface);color:var(--fg);border:1px solid var(--border);
+border-radius:var(--radius);padding:.6rem .8rem;width:100%;
+text-align:center;outline:none;
+}
+input:focus{border-color:var(--accent)}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+.fade-in{animation:fadeIn .35s ease-out}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.score-bar{height:6px;border-radius:3px;background:var(--border);overflow:hidden;margin:.5rem 0}
+.score-fill{height:100%;border-radius:3px;transition:width .6s ease-out}
+.gap{height:1rem}
+.gap-sm{height:.5rem}
+.gap-lg{height:1.5rem}
+.flex-between{display:flex;justify-content:space-between;align-items:center}
+.text-center{text-align:center}
+.round-dots{display:flex;gap:.4rem;justify-content:center}
+.round-dot{width:10px;height:10px;border-radius:50%;background:var(--border);transition:background .3s}
+.round-dot.done{background:var(--accent)}
+.round-dot.active{background:var(--fg);box-shadow:0 0 0 2px var(--accent)}
+.rank-list{list-style:none;display:flex;flex-direction:column;gap:.5rem}
+.rank-item{
+background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);
+padding:.6rem .8rem;cursor:grab;user-select:none;font-size:.9rem;
+transition:border-color .15s,transform .15s;
+}
+.rank-item:active{cursor:grabbing;transform:scale(1.02)}
+.rank-item.dragging{opacity:.5;border-color:var(--accent)}
+.rank-item .rank-num{font-family:var(--mono);color:var(--fg2);margin-right:.5rem}
+.framing-option{
+background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);
+padding:.8rem;cursor:pointer;transition:border-color .15s;text-align:left;width:100%;
+font-family:var(--sans);font-size:.9rem;color:var(--fg);
+}
+.framing-option:hover{border-color:var(--fg2)}
+.framing-option.selected{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
+footer{margin-top:auto;padding:1rem 0;text-align:center}
+footer a{color:var(--fg2);text-decoration:none;font-size:.8rem}
+footer a:hover{color:var(--fg)}
+</style>
+</head>
+<body>
+<div class="container" id="app"></div>
+<footer><a href="https://games.nsprd.com" aria-label="More games at games.nsprd.com">games.nsprd.com</a></footer>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const app=$('app');
+function h(tag,attrs,...children){
+const el=document.createElement(tag);
+if(attrs)Object.entries(attrs).forEach(([k,v])=>{
+if(k.startsWith('on'))el.addEventListener(k.slice(2).toLowerCase(),v);
+else if(k==='className')el.className=v;
+else if(k==='htmlFor')el.setAttribute('for',v);
+else el.setAttribute(k,v);
+});
+children.flat().forEach(c=>{
+if(c==null)return;
+el.appendChild(typeof c==='string'?document.createTextNode(c):c);
+});
+return el;
+}
+
+// Seeded RNG
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+function dateSeed(d){let s=0;for(let i=0;i<d.length;i++)s=((s<<5)-s)+d.charCodeAt(i)|0;return Math.abs(s)}
+
+const params=new URLSearchParams(location.search);
+const challengeSeed=params.get('s');
+const challengeScore=params.get('sc');
+const today=new Date().toISOString().slice(0,10);
+const seed=challengeSeed?parseInt(challengeSeed,36):dateSeed(today);
+const rng=mulberry32(seed);
+
+// Question bank — large pool, seeded selection
+const ANCHORING=[
+{anchor:"The tallest redwood is 380 feet.",q:"How tall is the Statue of Liberty (pedestal to torch), in feet?",answer:305,unit:"ft",bias:"Anchoring",explain:"The nearby large number (380) pulls estimates upward. The Statue of Liberty is 305 ft from ground to torch tip. Most people anchored by the redwood guess 250-350.",tolerance:30},
+{anchor:"A Boeing 747 weighs 412,775 lbs empty.",q:"What is the weight of a blue whale in pounds?",answer:300000,unit:"lbs",bias:"Anchoring",explain:"The 747 anchor pulls estimates toward aircraft-scale numbers. A blue whale weighs roughly 300,000 lbs. The anchor makes this feel smaller than it is.",tolerance:50000},
+{anchor:"Mount Everest is 29,032 feet high.",q:"How deep is the Mariana Trench, in feet?",answer:36089,unit:"ft",bias:"Anchoring",explain:"Everest's height anchors your estimate. The Mariana Trench is 36,089 ft deep — actually deeper than Everest is tall, which surprises most people.",tolerance:4000},
+{anchor:"The speed of sound is 767 mph.",q:"What is the top speed of a cheetah in mph?",answer:70,unit:"mph",bias:"Anchoring",explain:"The sound-speed anchor inflates estimates dramatically. A cheetah tops out around 70 mph — fast, but not even 10% of the speed of sound.",tolerance:10},
+{anchor:"Shakespeare wrote 37 plays.",q:"How many symphonies did Beethoven compose?",answer:9,unit:"symphonies",bias:"Anchoring",explain:"The number 37 pulls guesses way up. Beethoven composed exactly 9 symphonies. The anchor nearly quadruples most people's estimates.",tolerance:2},
+];
+const BASE_RATE=[
+{q:"1 in 500 people have condition X. A test is 98% accurate (2% false positive). You test positive. What is the approximate probability (%) you actually have it?",answer:9,unit:"%",bias:"Base Rate Neglect",explain:"P(disease|positive) = P(pos|disease)*P(disease) / P(pos) = 0.98*(1/500) / (0.98/500 + 0.02*499/500) = 0.00196/0.02176 ≈ 9%. Most people say 98% — ignoring the base rate.",tolerance:4},
+{q:"A cab was involved in a hit-and-run. 85% of cabs are Green, 15% are Blue. A witness (80% reliable) says it was Blue. What is the probability (%) the cab was actually Blue?",answer:41,unit:"%",bias:"Base Rate Neglect",explain:"Using Bayes: P(Blue|witness says Blue) = 0.80*0.15 / (0.80*0.15 + 0.20*0.85) = 0.12/0.29 ≈ 41%. Most people say 80%, ignoring that Green cabs vastly outnumber Blue.",tolerance:8},
+{q:"In a group of 30 people, what is the probability (%) that at least two share a birthday?",answer:70,unit:"%",bias:"Base Rate Neglect",explain:"The birthday problem: with 30 people, there's a 70.6% chance of a shared birthday. Our intuition drastically underestimates this because we think linearly about 30/365.",tolerance:12},
+];
+const CONJUNCTION=[
+{setup:"Dana is 31, single, outspoken, and very bright. She majored in philosophy. As a student she was deeply concerned with discrimination and social justice.",options:["Dana is a bank teller","Dana is a bank teller and active in the feminist movement","Dana works in a bookstore","Dana is a yoga instructor"],correct:[0,2,3,1],bias:"Conjunction Fallacy",explain:"The conjunction of two events (bank teller AND feminist) cannot be more probable than either event alone. Yet the rich description makes us feel the conjunction 'fits' better."},
+{setup:"Marcus is 42, methodical, and quiet. He wears glasses and carries a leather briefcase. In college he excelled at mathematics.",options:["Marcus is an accountant who plays jazz piano","Marcus is an accountant","Marcus is a librarian","Marcus is a farmer"],correct:[1,0,2,3],bias:"Conjunction Fallacy",explain:"'Accountant who plays jazz' feels more fitting than just 'accountant,' but the conjunction is always less probable than either component alone. The vivid description triggers representativeness bias."},
+{setup:"Kenji is 28, energetic, and always connected. He built his first website at 12 and dropped out of college to start a company.",options:["Kenji is a tech CEO and marathon runner","Kenji works in retail","Kenji is a tech CEO","Kenji is a high school teacher"],correct:[2,0,3,1],bias:"Conjunction Fallacy",explain:"Adding 'marathon runner' to 'tech CEO' makes the description more vivid but mathematically less likely. The representativeness heuristic overrides probability logic."},
+];
+const SCOPE=[
+{q:"How many piano tuners are in Chicago?",answer:225,unit:"tuners",bias:"Scope Insensitivity",explain:"Fermi estimation: ~2.7M people in Chicago, ~1 piano per 10 households (~100K pianos), each tuned ~2x/year (200K tunings), a tuner does ~4/day × 250 days = 1000/year. 200K/1000 ≈ 200-250 tuners.",tolerance:100},
+{q:"How many golf balls fit in a school bus?",answer:500000,unit:"balls",bias:"Scope Insensitivity",explain:"A school bus interior is roughly 2.4m × 6m × 1.8m ≈ 25.9 m³. A golf ball is ~4.27cm diameter, volume ~40.7 cm³. With ~64% packing: 25,900,000 × 0.64 / 40.7 ≈ 500,000 balls.",tolerance:150000},
+{q:"How many words are in the entire Harry Potter series?",answer:1084000,unit:"words",bias:"Scope Insensitivity",explain:"The 7 Harry Potter books total 1,084,170 words. People tend to drastically under- or over-estimate large quantities because our intuitions scale logarithmically, not linearly.",tolerance:300000},
+{q:"How many commercial flights take off worldwide each day?",answer:100000,unit:"flights",bias:"Scope Insensitivity",explain:"Roughly 100,000 commercial flights take off globally per day (~37M/year). People underestimate because they think of their local airport, not the world's 40,000+ airports.",tolerance:30000},
+];
+const FRAMING=[
+{context:"A disease will kill 600 people if nothing is done.",optA:{text:"Program A: 200 people will be saved.",val:200},optB:{text:"Program B: 1/3 chance all 600 are saved, 2/3 chance nobody is saved.",val:200},reframe_A:{text:"Program C: 400 people will die.",val:200},reframe_B:{text:"Program D: 1/3 chance nobody dies, 2/3 chance all 600 die.",val:200},bias:"Framing Effect",explain:"Programs A & C are identical (200 saved = 400 die). B & D are identical. Yet 72% choose A over B (risk-averse for gains) and 78% choose D over C (risk-seeking for losses). The frame — 'saved' vs 'die' — flips preferences."},
+{context:"You've been given $1,000 to start.",optA:{text:"Option A: You are guaranteed to win $500 more.",val:500},optB:{text:"Option B: 50% chance to win $1,000 more, 50% chance to win nothing more.",val:500},reframe_A:{text:"Option C: You are guaranteed to lose $500 from your $1,500.",val:500},reframe_B:{text:"Option D: 50% chance to lose $1,000, 50% chance to lose nothing.",val:500},bias:"Framing Effect",explain:"A & C end at the same $1,500 guaranteed. B & D have the same expected value. But framing as gains makes people risk-averse (choose A), while framing as losses makes people risk-seeking (choose D). Same math, different psychology."},
+];
+
+// Select questions using seed
+function pick(arr,n){const copy=[...arr];const out=[];for(let i=0;i<n&&copy.length;i++){const idx=Math.floor(rng()*copy.length);out.push(copy.splice(idx,1)[0])}return out}
+const questions=[
+{type:'anchor',...pick(ANCHORING,1)[0]},
+{type:'baserate',...pick(BASE_RATE,1)[0]},
+{type:'conjunction',...pick(CONJUNCTION,1)[0]},
+{type:'scope',...pick(SCOPE,1)[0]},
+{type:'framing',...pick(FRAMING,1)[0]},
+];
+
+let currentRound=0;
+let scores=[];
+let answers=[];
+
+function renderDots(){
+return h('div',{className:'round-dots','aria-label':'Round progress'},
+...Array.from({length:5},(_,i)=>h('div',{className:'round-dot'+(i<currentRound?' done':'')+(i===currentRound?' active':''),role:'img','aria-label':`Round ${i+1}${i<currentRound?' complete':i===currentRound?' current':''}`}))
+);
+}
+
+function renderIntro(){
+const isChallenge=challengeSeed&&challengeScore;
+app.innerHTML='';
+app.appendChild(h('div',{className:'fade-in',style:'display:flex;flex-direction:column;gap:1rem;flex:1;justify-content:center'},
+h('h1',{className:'text-center'},'Think Check'),
+h('p',{className:'text-center muted'},'Calibrate your cognitive biases in 5 rounds.'),
+isChallenge?h('div',{className:'card text-center'},
+h('p',{className:'num',style:'font-size:1.3rem;color:var(--accent)'},`Challenger scored ${challengeScore}/500`),
+h('p',{className:'muted gap-sm'},'Can you beat it?')
+):null,
+h('div',{className:'gap'}),
+h('div',{className:'text-center'},
+h('button',{onclick:startGame,'aria-label':'Start game'},'Begin')
+),
+h('div',{className:'gap'}),
+h('div',{className:'text-center'},
+h('p',{className:'muted num'},isChallenge?'Same 5 questions. Your turn.':today)
+)
+));
+}
+
+function startGame(){currentRound=0;scores=[];answers=[];renderRound()}
+
+function renderRound(){
+const q=questions[currentRound];
+app.innerHTML='';
+const wrap=h('div',{className:'fade-in',style:'display:flex;flex-direction:column;gap:1rem'});
+wrap.appendChild(h('div',{className:'flex-between'},
+h('h2',null,`Round ${currentRound+1}/5`),
+h('span',{className:'muted'},q.bias)
+));
+wrap.appendChild(renderDots());
+wrap.appendChild(h('div',{className:'gap-sm'}));
+
+if(q.type==='anchor')renderAnchorRound(wrap,q);
+else if(q.type==='baserate')renderBaseRateRound(wrap,q);
+else if(q.type==='conjunction')renderConjunctionRound(wrap,q);
+else if(q.type==='scope')renderScopeRound(wrap,q);
+else if(q.type==='framing')renderFramingRound(wrap,q);
+
+app.appendChild(wrap);
+}
+
+function renderAnchorRound(wrap,q){
+wrap.appendChild(h('div',{className:'card'},
+h('p',{className:'muted',style:'font-style:italic'},q.anchor),
+h('div',{className:'gap-sm'}),
+h('p',null,q.q)
+));
+const input=h('input',{type:'number',id:'guess','aria-label':'Your estimate',placeholder:'Your estimate'});
+wrap.appendChild(input);
+const btn=h('button',{onclick:()=>{
+const val=parseFloat(input.value);
+if(isNaN(val))return;
+submitNumeric(q,val);
+},'aria-label':'Submit answer'},'Lock in');
+wrap.appendChild(btn);
+input.addEventListener('keydown',e=>{if(e.key==='Enter')btn.click()});
+setTimeout(()=>input.focus(),100);
+}
+
+function renderBaseRateRound(wrap,q){
+wrap.appendChild(h('div',{className:'card'},h('p',null,q.q)));
+const input=h('input',{type:'number',id:'guess','aria-label':'Your estimate as percentage',placeholder:'Your estimate (%)',min:'0',max:'100'});
+wrap.appendChild(input);
+const btn=h('button',{onclick:()=>{
+const val=parseFloat(input.value);
+if(isNaN(val))return;
+submitNumeric(q,val);
+},'aria-label':'Submit answer'},'Lock in');
+wrap.appendChild(btn);
+input.addEventListener('keydown',e=>{if(e.key==='Enter')btn.click()});
+setTimeout(()=>input.focus(),100);
+}
+
+function renderScopeRound(wrap,q){
+wrap.appendChild(h('div',{className:'card'},h('p',null,q.q)));
+const input=h('input',{type:'text',id:'guess','aria-label':'Your estimate',placeholder:'Your estimate',inputmode:'numeric'});
+wrap.appendChild(input);
+const btn=h('button',{onclick:()=>{
+const raw=input.value.replace(/[,\s]/g,'');
+const val=parseFloat(raw);
+if(isNaN(val))return;
+submitNumeric(q,val);
+},'aria-label':'Submit answer'},'Lock in');
+wrap.appendChild(btn);
+input.addEventListener('keydown',e=>{if(e.key==='Enter')btn.click()});
+setTimeout(()=>input.focus(),100);
+}
+
+function submitNumeric(q,guess){
+const ans=q.answer;
+const tol=q.tolerance;
+const error=Math.abs(guess-ans);
+let score;
+if(error<=tol*0.1)score=100;
+else if(error<=tol*0.5)score=Math.round(100-((error-tol*0.1)/(tol*0.4))*30);
+else if(error<=tol)score=Math.round(70-((error-tol*0.5)/(tol*0.5))*40);
+else if(error<=tol*2)score=Math.round(30-((error-tol)/(tol))*20);
+else if(error<=tol*4)score=Math.round(10-((error-tol*2)/(tol*2))*10);
+else score=0;
+score=Math.max(0,Math.min(100,score));
+scores.push(score);
+answers.push(guess);
+renderNumericFeedback(q,guess,score);
+}
+
+function renderNumericFeedback(q,guess,score){
+app.innerHTML='';
+const wrap=h('div',{className:'fade-in',style:'display:flex;flex-direction:column;gap:1rem'});
+wrap.appendChild(h('div',{className:'flex-between'},
+h('h2',null,`Round ${currentRound+1} Result`),
+h('span',{className:'num',style:'font-size:1.3rem;color:var(--accent)'},`${score}/100`)
+));
+wrap.appendChild(renderDots());
+const barFill=h('div',{className:'score-fill',style:`width:0%;background:${score>=70?'var(--correct)':score>=30?'var(--accent)':'var(--wrong)'}`});
+setTimeout(()=>barFill.style.width=score+'%',50);
+wrap.appendChild(h('div',{className:'score-bar'},barFill));
+wrap.appendChild(h('div',{className:'card'},
+h('div',{className:'flex-between'},
+h('span',{className:'muted'},'Your answer'),
+h('span',{className:'num'},formatNum(guess)+' '+q.unit)
+),
+h('div',{className:'gap-sm'}),
+h('div',{className:'flex-between'},
+h('span',{className:'muted'},'Actual'),
+h('span',{className:'num',style:'color:var(--accent)'},formatNum(q.answer)+' '+q.unit)
+),
+h('div',{className:'gap-sm'}),
+h('div',{className:'flex-between'},
+h('span',{className:'muted'},'Error'),
+h('span',{className:'num'},formatNum(Math.abs(guess-q.answer))+' '+q.unit)
+)
+));
+wrap.appendChild(h('div',{className:'card'},
+h('p',{className:'muted',style:'font-size:.85rem'},q.explain)
+));
+wrap.appendChild(h('button',{onclick:nextRound,'aria-label':'Continue to next round'},'Continue'));
+app.appendChild(wrap);
+}
+
+function renderConjunctionRound(wrap,q){
+wrap.appendChild(h('div',{className:'card'},h('p',null,q.setup)));
+wrap.appendChild(h('p',{className:'muted'},'Rank from MOST to LEAST probable (drag to reorder):'));
+let order=[0,1,2,3];
+// Shuffle initial display
+for(let i=order.length-1;i>0;i--){const j=Math.floor(rng()*((i)+1));[order[i],order[j]]=[order[j],order[i]]}
+const list=h('ul',{className:'rank-list','aria-label':'Ranking list',role:'list'});
+function renderList(){
+list.innerHTML='';
+order.forEach((optIdx,rank)=>{
+const item=h('li',{className:'rank-item',role:'listitem','aria-label':`Rank ${rank+1}: ${q.options[optIdx]}`,draggable:'true'},
+h('span',{className:'rank-num'},`${rank+1}.`),
+q.options[optIdx]
+);
+item.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',rank);item.classList.add('dragging')});
+item.addEventListener('dragend',()=>item.classList.remove('dragging'));
+item.addEventListener('dragover',e=>e.preventDefault());
+item.addEventListener('drop',e=>{
+e.preventDefault();
+const from=parseInt(e.dataTransfer.getData('text/plain'));
+const to=rank;
+if(from===to)return;
+const moved=order.splice(from,1)[0];
+order.splice(to,0,moved);
+renderList();
+});
+// Touch support
+let touchStartY=0;
+item.addEventListener('touchstart',e=>{touchStartY=e.touches[0].clientY;item.classList.add('dragging')},{passive:true});
+item.addEventListener('touchend',e=>{
+item.classList.remove('dragging');
+const endY=e.changedTouches[0].clientY;
+const diff=endY-touchStartY;
+const r=rank;
+if(Math.abs(diff)>30){
+const dir=diff>0?1:-1;
+const newR=Math.max(0,Math.min(order.length-1,r+dir));
+if(newR!==r){const moved=order.splice(r,1)[0];order.splice(newR,0,moved);renderList()}
+}
+});
+list.appendChild(item);
+});
+}
+renderList();
+wrap.appendChild(list);
+wrap.appendChild(h('button',{onclick:()=>{
+// Score: compare to correct order
+let score=0;
+const correct=q.correct;
+for(let i=0;i<4;i++){
+if(order[i]===correct[i])score+=25;
+else if(Math.abs(order.indexOf(correct[i])-i)===1)score+=10;
+}
+scores.push(score);
+answers.push([...order]);
+renderConjunctionFeedback(q,order,score);
+},'aria-label':'Submit ranking'},'Lock in'));
+}
+
+function renderConjunctionFeedback(q,userOrder,score){
+app.innerHTML='';
+const wrap=h('div',{className:'fade-in',style:'display:flex;flex-direction:column;gap:1rem'});
+wrap.appendChild(h('div',{className:'flex-between'},
+h('h2',null,`Round ${currentRound+1} Result`),
+h('span',{className:'num',style:'font-size:1.3rem;color:var(--accent)'},`${score}/100`)
+));
+wrap.appendChild(renderDots());
+const barFill=h('div',{className:'score-fill',style:`width:0%;background:${score>=70?'var(--correct)':score>=30?'var(--accent)':'var(--wrong)'}`});
+setTimeout(()=>barFill.style.width=score+'%',50);
+wrap.appendChild(h('div',{className:'score-bar'},barFill));
+wrap.appendChild(h('div',{className:'card'},
+h('p',{className:'muted'},'Your ranking:'),
+...userOrder.map((oi,i)=>h('p',{className:'num',style:oi===q.correct[i]?'color:var(--correct)':'color:var(--wrong)'},`${i+1}. ${q.options[oi]} ${oi===q.correct[i]?'✓':'✗'}`))
+));
+wrap.appendChild(h('div',{className:'card'},
+h('p',{className:'muted'},'Correct ranking:'),
+...q.correct.map((oi,i)=>h('p',{className:'num'},`${i+1}. ${q.options[oi]}`))
+));
+wrap.appendChild(h('div',{className:'card'},
+h('p',{className:'muted',style:'font-size:.85rem'},q.explain)
+));
+wrap.appendChild(h('button',{onclick:nextRound,'aria-label':'Continue'},'Continue'));
+app.appendChild(wrap);
+}
+
+function renderFramingRound(wrap,q){
+wrap.appendChild(h('div',{className:'card'},h('p',null,q.context)));
+wrap.appendChild(h('p',{className:'muted'},'First, choose between these two programs:'));
+let choice1=null,choice2=null;
+const optA=h('button',{className:'framing-option','aria-label':q.optA.text,onclick:()=>{
+choice1='A';
+optA.classList.add('selected');
+optB.classList.remove('selected');
+}},q.optA.text);
+const optB=h('button',{className:'framing-option','aria-label':q.optB.text,onclick:()=>{
+choice1='B';
+optB.classList.add('selected');
+optA.classList.remove('selected');
+}},q.optB.text);
+wrap.appendChild(h('div',{style:'display:flex;flex-direction:column;gap:.5rem'},optA,optB));
+wrap.appendChild(h('div',{className:'gap-sm'}));
+wrap.appendChild(h('p',{className:'muted'},'Now consider the same scenario, rephrased:'));
+const optC=h('button',{className:'framing-option','aria-label':q.reframe_A.text,onclick:()=>{
+choice2='A';
+optC.classList.add('selected');
+optD.classList.remove('selected');
+}},q.reframe_A.text);
+const optD=h('button',{className:'framing-option','aria-label':q.reframe_B.text,onclick:()=>{
+choice2='B';
+optD.classList.add('selected');
+optC.classList.remove('selected');
+}},q.reframe_B.text);
+wrap.appendChild(h('div',{style:'display:flex;flex-direction:column;gap:.5rem'},optC,optD));
+wrap.appendChild(h('button',{onclick:()=>{
+if(!choice1||!choice2)return;
+// Score: if they chose consistently (same letter both times), they resisted framing
+const consistent=choice1===choice2;
+const score=consistent?100:30;
+scores.push(score);
+answers.push({choice1,choice2});
+renderFramingFeedback(q,choice1,choice2,score);
+},'aria-label':'Submit choices'},'Lock in'));
+}
+
+function renderFramingFeedback(q,c1,c2,score){
+app.innerHTML='';
+const wrap=h('div',{className:'fade-in',style:'display:flex;flex-direction:column;gap:1rem'});
+wrap.appendChild(h('div',{className:'flex-between'},
+h('h2',null,`Round ${currentRound+1} Result`),
+h('span',{className:'num',style:'font-size:1.3rem;color:var(--accent)'},`${score}/100`)
+));
+wrap.appendChild(renderDots());
+const barFill=h('div',{className:'score-fill',style:`width:0%;background:${score>=70?'var(--correct)':score>=30?'var(--accent)':'var(--wrong)'}`});
+setTimeout(()=>barFill.style.width=score+'%',50);
+wrap.appendChild(h('div',{className:'score-bar'},barFill));
+const consistent=c1===c2;
+wrap.appendChild(h('div',{className:'card'},
+h('p',{className:'num'},'First framing: You chose '+(c1==='A'?'the certain option':'the gamble')),
+h('div',{className:'gap-sm'}),
+h('p',{className:'num'},'Second framing: You chose '+(c2==='A'?'the certain option':'the gamble')),
+h('div',{className:'gap-sm'}),
+h('p',{style:'color:'+(consistent?'var(--correct)':'var(--wrong)')},
+consistent?'Consistent. You resisted the framing effect.':'Inconsistent. The reframing changed your preference — classic framing effect.'
+)
+));
+wrap.appendChild(h('div',{className:'card'},
+h('p',{className:'muted',style:'font-size:.85rem'},q.explain)
+));
+wrap.appendChild(h('button',{onclick:nextRound,'aria-label':'Continue'},'Continue'));
+app.appendChild(wrap);
+}
+
+function nextRound(){
+currentRound++;
+if(currentRound>=5)renderResults();
+else renderRound();
+}
+
+function renderResults(){
+const total=scores.reduce((a,b)=>a+b,0);
+const seedStr=seed.toString(36);
+const shareUrl=`${location.origin}${location.pathname}?s=${seedStr}&sc=${total}`;
+const shareText=`Think Check ${total}/500 — I challenge you to beat my calibration.\n${shareUrl}`;
+app.innerHTML='';
+const wrap=h('div',{className:'fade-in',style:'display:flex;flex-direction:column;gap:1rem'});
+wrap.appendChild(h('h1',{className:'text-center'},'Calibration Complete'));
+wrap.appendChild(h('p',{className:'text-center num',style:'font-size:2rem;color:var(--accent)'},`${total}/500`));
+if(challengeScore){
+const cs=parseInt(challengeScore);
+const diff=total-cs;
+wrap.appendChild(h('p',{className:'text-center',style:'color:'+(diff>=0?'var(--correct)':'var(--wrong)')},
+diff>0?`You beat the challenger by ${diff} points.`:diff===0?'Tied with the challenger.': `Challenger wins by ${Math.abs(diff)} points.`
+));
+}
+wrap.appendChild(h('div',{className:'gap-sm'}));
+// Per-round breakdown
+const biasNames=['Anchoring','Base Rate','Conjunction','Scope','Framing'];
+questions.forEach((q,i)=>{
+const s=scores[i];
+const barFill=h('div',{className:'score-fill',style:`width:0%;background:${s>=70?'var(--correct)':s>=30?'var(--accent)':'var(--wrong)'}`});
+setTimeout(()=>barFill.style.width=s+'%',100+i*150);
+wrap.appendChild(h('div',{className:'card'},
+h('div',{className:'flex-between'},
+h('span',{className:'muted'},q.bias),
+h('span',{className:'num'},`${s}/100`)
+),
+h('div',{className:'score-bar'},barFill)
+));
+});
+wrap.appendChild(h('div',{className:'gap-sm'}));
+// Share
+wrap.appendChild(h('button',{onclick:()=>{
+if(navigator.share){
+navigator.share({text:shareText}).catch(()=>{});
+}else{
+navigator.clipboard.writeText(shareText).then(()=>{
+const btn=app.querySelector('.share-btn');
+if(btn){btn.textContent='Copied';setTimeout(()=>btn.textContent='Share Challenge',1500)}
+});
+}
+},className:'share-btn','aria-label':'Share your challenge score'},'Share Challenge'));
+wrap.appendChild(h('button',{className:'secondary',onclick:()=>{currentRound=0;scores=[];answers=[];renderIntro()},'aria-label':'Play again'},'Play Again'));
+app.appendChild(wrap);
+// Track game event
+trackEvent('play_complete',{score:total});
+}
+
+function formatNum(n){
+if(typeof n!=='number')return String(n);
+return n.toLocaleString('en-US',{maximumFractionDigits:1});
+}
+
+function trackEvent(event,data){
+try{
+fetch('https://api.games.nsprd.com/api/event',{
+method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({slug:'think-check',event,...data})
+}).catch(()=>{});
+}catch(e){}
+}
+
+trackEvent('view',{});
+renderIntro();
+})();
+</script>
+</body>
+</html>
